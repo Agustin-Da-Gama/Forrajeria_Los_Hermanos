@@ -44,8 +44,9 @@ export function HeroSlider({
       title: settings.storeName,
       description:
         'Alimentos balanceados, granos, pollitos, sanidad veterinaria y control de plagas. Venta por bolsa cerrada y suelto por kilo con precios reales de mostrador.',
-      image: '/imagenes/local-stock-deposito.jpeg',
-      imageAlt: 'Stock de alimentos balanceados y granja en Forrajería Los Hermanos',
+      image: '/imagenes/local-frente-vereda.jpeg',
+      imageAlt: 'Vista exterior de Forrajería Los Hermanos con bolsas en exhibición',
+      imagePositionClass: 'object-[center_48%]',
       badgeText: `Stock permanente en ${settings.address}`,
     },
     {
@@ -64,9 +65,8 @@ export function HeroSlider({
       title: 'Armá tu pedido por bulto o fraccionado',
       description:
         'Elegí bolsas cerradas con promo por cantidad, pedí kilos sueltos exactos o mandanos tu lista directo por WhatsApp y te cotizamos al instante.',
-      image: '/imagenes/local-frente-vereda.jpeg',
-      imageAlt: 'Vista exterior de Forrajería Los Hermanos con bolsas en exhibición',
-      imagePositionClass: 'object-[center_48%]',
+      image: '/imagenes/local-stock-deposito.jpeg',
+      imageAlt: 'Stock de alimentos balanceados y granja en Forrajería Los Hermanos',
       badgeText: 'Promos por 2 bolsas y venta por kilo',
     },
   ];
