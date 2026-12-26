@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #F7F8F5;
+  --bg-surface: #FFFFFF;
+  --border-subtle: #E3E5DF;
+  --brand-agro: #0E522B;
+  --brand-agro-dark: #0A3E20;
+  --brand-lime: #8DC63F;
+  --brand-burgundy: #6E1416;
+  --brand-terracotta: #C84B11;
+  --brand-terracotta-hover: #A83B09;
+  --brand-wheat: #E08E1B;
+  --brand-earth: #1D241E;
+  --brand-forest: #0E522B;
+  --text-primary: #1D241E;
+  --text-secondary: #515A52;
+  --status-success: #0E522B;
+  --status-warning: #D97706;
+  --status-error: #B91C1C;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Outfit', 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-tabular {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .card-surface {
+    @apply bg-surface border border-border rounded-2xl shadow-card transition-all duration-200;
+  }
+
+  .card-interactive {
+    @apply card-surface;
+  }
+
+  .store-shell {
+    @apply w-full max-w-[1520px] mx-auto px-3 xs:px-4 sm:px-6 lg:px-8 xl:px-10;
+  }
+
+  .btn-touch {
+    @apply min-h-[44px] min-w-[44px] inline-flex items-center justify-center transition-all duration-150 active:scale-[0.98];
+  }
+
+  .tap-feedback {
+    @apply transition-all duration-150 active:scale-[0.98];
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@media (hover: hover) {
+  .card-interactive:hover {
+    border-color: #C7D1C8;
+    box-shadow: 0 12px 28px rgba(14, 42, 24, 0.11);
+  }
+
+  .group:hover .card-image-zoom {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C9D0C9;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9EA89E;
+}

@@ -1,0 +1,614 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model — Forrajería Los Hermanos
+    // ===============================================================
+    //
+    // Collection: products
+    // Document ID: {productId}
+    // Fields:
+    //   - id: string (required, immutable, matches productId, 1..128 chars)
+    //   - sku: string (required, 1..64 chars)
+    //   - name: string (required, 1..200 chars)
+    //   - slug: string (required, 1..200 chars)
+    //   - brand: string (required, 1..100 chars)
+    //   - category: string (required, enum: 'mascotas' | 'granja' | 'semillas-jardin' | 'ferreteria-rural')
+    //   - animalType: string (required, enum: 'perros' | 'gatos' | 'aves' | 'porcinos' | 'equinos' | 'bovinos' | 'conejos' | 'huerta' | 'general')
+    //   - description: string (required, 0..5000 chars)
+    //   - tags: list (required, max 30 items)
+    //   - nutritionalSpecs: map (required, keys: lifeStage, usageNotes, optional proteinPercent, fatPercent, fiberPercent, moisturePercent)
+    //   - variants: list (required, max 20 items)
+    //   - supportsLooseSale: bool (required)
+    //   - loosePricePerKg: number (required, >= 0)
+    //   - bagWeightKg: number (required, >= 0)
+    //   - stockBulkUnits: number (required, >= 0)
+    //   - stockLooseKg: number (required, >= 0)
+    //   - minStockAlert: number (required, >= 0)
+    //   - images: list (required, max 20 items)
+    //   - active: bool (required)
+    //   - featured: bool (optional)
+    //   - imageFit: string | null (optional, 'contain' | 'cover')
+    //   - updatedAt: string (required, ISO 8601 date string, 10..64 chars)
+    //
+    // Collection: categories
+    // Document ID: {categoryId}
+    // Fields:
+    //   - id: string (required, immutable, matches categoryId, 1..64 chars)
+    //   - slug: string (required, enum: 'mascotas' | 'granja' | 'semillas-jardin' | 'ferreteria-rural')
+    //   - name: string (required, 1..120 chars)
+    //   - shortName: string (required, 1..60 chars)
+    //   - description: string (required, 0..1000 chars)
+    //   - accentLabel: string (required, 0..120 chars)
+    //   - sortOrder: number (required, 0..1000)
+    //
+    // Collection: brands
+    // Document ID: {brandId}
+    // Fields:
+    //   - id: string (required, immutable, matches brandId, 1..64 chars)
+    //   - name: string (required, 1..100 chars)
+    //   - slug: string (required, 1..100 chars)
+    //   - featured: bool (required)
+    //
+    // Collection: admins
+    // Document ID: {uid} (Firebase Auth UID)
+    // Note: Provisioned exclusively in Firebase Console or via Admin SDK.
+    //       Client writes are completely denied.
+    //
+    // Collection: settings
+    // Document ID: 'store' (public storefront config) | other internal docs (staff/admin only)
+    // Fields (for 'store'):
+    //   - storeName: string (required, 1..120 chars)
+    //   - handle: string (required, 1..100 chars)
+    //   - whatsappNumber: string (required, 5..30 chars)
+    //   - businessHours: string (required, 0..250 chars)
+    //   - address: string (required, 0..300 chars)
+    //   - whatsappDisplay: string | null (optional, 0..40 chars)
+    //   - mapsUrl: string | null (optional, 0..500 chars)
+    //   - logoUrl: string | null (optional, 0..500000 chars)
+    //   - businessHoursCompact: string | null (optional, 0..250 chars)
+    //   - businessHoursHero: string | null (optional, 0..250 chars)
+    //   - businessHoursWeekdays: string | null (optional, 0..200 chars)
+    //   - businessHoursSaturday: string | null (optional, 0..200 chars)
+    //   - businessHoursClosed: string | null (optional, 0..200 chars)
+    //   - cityShort: string | null (optional, 0..120 chars)
+    //   - email: string | null (optional, 0..150 chars)
+    //   - instagramHandle: string | null (optional, 0..100 chars)
+    //   - instagramUrl: string | null (optional, 0..300 chars)
+    //   - facebookName: string | null (optional, 0..120 chars)
+    //   - facebookUrl: string | null (optional, 0..300 chars)
+    //   - freeShippingThreshold: number | null (optional, 0..100000000)
+    //   - updatedAt: string | null (optional, ISO 8601 date string, 10..64 chars)
+    //
+    // Collection: orders
+    // Document ID: {orderId}
+    // Note: Direct client creation is DENIED. All orders are created exclusively
+    //       server-side by the `createVerifiedOrder` Cloud Function (Admin SDK)
+    //       to prevent client-side price manipulation and ensure atomic stock deduction.
+    // Fields:
+    //   - id: string (required, immutable, matches orderId)
+    //   - orderNumber: string (required, immutable, 3..40 chars)
+    //   - customer: map (required, immutable, PII: name, phone, address, zoneId, zoneName, notes)
+    //   - items: list (required, immutable, 1..100 items)
+    //   - totalWeightKg: number (required, immutable, >= 0)
+    //   - subtotal: number (required, immutable, >= 0)
+    //   - deliveryFee: number (required, immutable, >= 0)
+    //   - total: number (required, immutable, >= 0)
+    //   - paymentMethod: string (required, immutable, enum: 'efectivo' | 'transferencia' | 'mercadopago')
+    //   - paymentStatus: string (required, mutable by staff/admin, enum: 'pendiente' | 'comprobante_subido' | 'pagado')
+    //   - receiptUrl: string | null (optional, immutable)
+    //   - receiptFileName: string | null (optional, immutable)
+    //   - fulfillmentType: string (required, immutable, enum: 'retiro' | 'envio')
+    //   - status: string (required, mutable by staff/admin, enum: 'nuevo' | 'preparacion' | 'listo' | 'entregado')
+    //   - createdAt: string (required, immutable, ISO 8601 date string)
+    //   - updatedAt: string (required, mutable by staff/admin, ISO 8601 date string)
+    //
+    // Collection: customerAccounts (Cuentas Corrientes)
+    // Document ID: {accountId}
+    // Fields:
+    //   - id: string (required, immutable, matches accountId, 1..64 chars)
+    //   - name: string (required, 1..120 chars)
+    //   - businessName: string | null (optional, 0..150 chars)
+    //   - phone: string (required, 5..40 chars)
+    //   - zone: string (required, 1..120 chars)
+    //   - creditLimit: number (required, >= 0)
+    //   - balance: number (required, >= 0)
+    //   - lastMovementAt: string (required, ISO 8601 date string)
+    //   - entries: list (required, max 500 items)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.role == 'admin' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStaff() {
+      return isAdmin() || (
+        isAuthenticated() && request.auth.token.role == 'staff'
+      );
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        validString(data[field], minLen, maxLen);
+    }
+
+    function isNonNegativeNumber(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 10 &&
+        dateStr.size() <= 64 &&
+        dateStr.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$');
+    }
+
+    function isValidCategorySlug(slug) {
+      return slug in ['mascotas', 'granja', 'semillas-jardin', 'ferreteria-rural'];
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidNutritionalSpecs(specs) {
+      return specs is map &&
+        specs.keys().hasAll(['lifeStage', 'usageNotes']) &&
+        specs.keys().hasOnly([
+          'proteinPercent',
+          'fatPercent',
+          'fiberPercent',
+          'moisturePercent',
+          'lifeStage',
+          'usageNotes'
+        ]) &&
+        specs.lifeStage in [
+          'Cachorro / Inicio',
+          'Adulto / Mantenimiento',
+          'Senior',
+          'Medicado / Especial',
+          'Alta Postura / Producción',
+          'Uso General'
+        ] &&
+        validString(specs.usageNotes, 0, 2000) &&
+        (!('proteinPercent' in specs) || specs.proteinPercent == null || isNonNegativeNumber(specs.proteinPercent, 100)) &&
+        (!('fatPercent' in specs) || specs.fatPercent == null || isNonNegativeNumber(specs.fatPercent, 100)) &&
+        (!('fiberPercent' in specs) || specs.fiberPercent == null || isNonNegativeNumber(specs.fiberPercent, 100)) &&
+        (!('moisturePercent' in specs) || specs.moisturePercent == null || isNonNegativeNumber(specs.moisturePercent, 100));
+    }
+
+    function isValidProduct(data, productId) {
+      let requiredFields = [
+        'id',
+        'sku',
+        'name',
+        'slug',
+        'brand',
+        'category',
+        'animalType',
+        'description',
+        'tags',
+        'nutritionalSpecs',
+        'variants',
+        'supportsLooseSale',
+        'loosePricePerKg',
+        'bagWeightKg',
+        'stockBulkUnits',
+        'stockLooseKg',
+        'minStockAlert',
+        'images',
+        'active',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'id',
+        'sku',
+        'name',
+        'slug',
+        'brand',
+        'category',
+        'animalType',
+        'description',
+        'tags',
+        'nutritionalSpecs',
+        'variants',
+        'supportsLooseSale',
+        'loosePricePerKg',
+        'bagWeightKg',
+        'stockBulkUnits',
+        'stockLooseKg',
+        'minStockAlert',
+        'images',
+        'active',
+        'featured',
+        'imageFit',
+        'updatedAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validString(data.id, 1, 128) &&
+        data.id == productId &&
+        validString(data.sku, 1, 64) &&
+        validString(data.name, 1, 200) &&
+        validString(data.slug, 1, 200) &&
+        validString(data.brand, 1, 100) &&
+        isValidCategorySlug(data.category) &&
+        data.animalType in [
+          'perros',
+          'gatos',
+          'aves',
+          'porcinos',
+          'equinos',
+          'bovinos',
+          'conejos',
+          'huerta',
+          'general'
+        ] &&
+        validString(data.description, 0, 5000) &&
+        isValidList(data.tags, 30) &&
+        isValidNutritionalSpecs(data.nutritionalSpecs) &&
+        isValidList(data.variants, 20) &&
+        data.supportsLooseSale is bool &&
+        isNonNegativeNumber(data.loosePricePerKg, 100000000) &&
+        isNonNegativeNumber(data.bagWeightKg, 10000) &&
+        isNonNegativeNumber(data.stockBulkUnits, 1000000) &&
+        isNonNegativeNumber(data.stockLooseKg, 1000000) &&
+        isNonNegativeNumber(data.minStockAlert, 1000000) &&
+        isValidList(data.images, 20) &&
+        data.active is bool &&
+        (!('featured' in data) || data.featured == null || data.featured is bool) &&
+        (!('imageFit' in data) || data.imageFit == null || data.imageFit in ['contain', 'cover']) &&
+        isValidDateString(data.updatedAt);
+    }
+
+    function isValidCategory(data, categoryId) {
+      let requiredFields = [
+        'id',
+        'slug',
+        'name',
+        'shortName',
+        'description',
+        'accentLabel',
+        'sortOrder'
+      ];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(requiredFields) &&
+        validString(data.id, 1, 64) &&
+        data.id == categoryId &&
+        isValidCategorySlug(data.slug) &&
+        validString(data.name, 1, 120) &&
+        validString(data.shortName, 1, 60) &&
+        validString(data.description, 0, 1000) &&
+        validString(data.accentLabel, 0, 120) &&
+        isNonNegativeNumber(data.sortOrder, 1000);
+    }
+
+    function isValidBrand(data, brandId) {
+      let requiredFields = ['id', 'name', 'slug', 'featured'];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(requiredFields) &&
+        validString(data.id, 1, 64) &&
+        data.id == brandId &&
+        validString(data.name, 1, 100) &&
+        validString(data.slug, 1, 100) &&
+        data.featured is bool;
+    }
+
+    function isValidStoreSettings(data) {
+      let requiredFields = [
+        'storeName',
+        'handle',
+        'whatsappNumber',
+        'businessHours',
+        'address'
+      ];
+      let allowedFields = [
+        'storeName',
+        'handle',
+        'whatsappNumber',
+        'businessHours',
+        'address',
+        'whatsappDisplay',
+        'mapsUrl',
+        'logoUrl',
+        'businessHoursCompact',
+        'businessHoursHero',
+        'businessHoursWeekdays',
+        'businessHoursSaturday',
+        'businessHoursClosed',
+        'cityShort',
+        'email',
+        'instagramHandle',
+        'instagramUrl',
+        'facebookName',
+        'facebookUrl',
+        'freeShippingThreshold',
+        'updatedAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validString(data.storeName, 1, 120) &&
+        validString(data.handle, 1, 100) &&
+        validString(data.whatsappNumber, 5, 30) &&
+        validString(data.businessHours, 0, 250) &&
+        validString(data.address, 0, 300) &&
+        validOptionalString(data, 'whatsappDisplay', 0, 40) &&
+        validOptionalString(data, 'mapsUrl', 0, 500) &&
+        validOptionalString(data, 'logoUrl', 0, 500000) &&
+        validOptionalString(data, 'businessHoursCompact', 0, 250) &&
+        validOptionalString(data, 'businessHoursHero', 0, 250) &&
+        validOptionalString(data, 'businessHoursWeekdays', 0, 200) &&
+        validOptionalString(data, 'businessHoursSaturday', 0, 200) &&
+        validOptionalString(data, 'businessHoursClosed', 0, 200) &&
+        validOptionalString(data, 'cityShort', 0, 120) &&
+        validOptionalString(data, 'email', 0, 150) &&
+        validOptionalString(data, 'instagramHandle', 0, 100) &&
+        validOptionalString(data, 'instagramUrl', 0, 300) &&
+        validOptionalString(data, 'facebookName', 0, 120) &&
+        validOptionalString(data, 'facebookUrl', 0, 300) &&
+        (!('freeShippingThreshold' in data) ||
+          data.freeShippingThreshold == null ||
+          isNonNegativeNumber(data.freeShippingThreshold, 100000000)) &&
+        (!('updatedAt' in data) ||
+          data.updatedAt == null ||
+          isValidDateString(data.updatedAt));
+    }
+
+    function isValidInternalSettings(data) {
+      return data.keys().size() > 0 && data.keys().size() <= 30;
+    }
+
+    function isValidOrderCustomer(customer) {
+      let customerKeys = ['name', 'phone', 'address', 'zoneId', 'zoneName', 'notes'];
+      return customer is map &&
+        customer.keys().hasAll(customerKeys) &&
+        customer.keys().hasOnly(customerKeys) &&
+        validString(customer.name, 1, 120) &&
+        validString(customer.phone, 3, 40) &&
+        validString(customer.address, 0, 300) &&
+        validString(customer.zoneId, 1, 64) &&
+        validString(customer.zoneName, 1, 120) &&
+        validString(customer.notes, 0, 1000);
+    }
+
+    function isValidOrder(data, orderId) {
+      let requiredFields = [
+        'id',
+        'orderNumber',
+        'customer',
+        'items',
+        'totalWeightKg',
+        'subtotal',
+        'deliveryFee',
+        'total',
+        'paymentMethod',
+        'paymentStatus',
+        'fulfillmentType',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'id',
+        'orderNumber',
+        'customer',
+        'items',
+        'totalWeightKg',
+        'subtotal',
+        'deliveryFee',
+        'total',
+        'paymentMethod',
+        'paymentStatus',
+        'receiptUrl',
+        'receiptFileName',
+        'fulfillmentType',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validString(data.id, 1, 128) &&
+        data.id == orderId &&
+        validString(data.orderNumber, 3, 40) &&
+        isValidOrderCustomer(data.customer) &&
+        data.items is list &&
+        data.items.size() >= 1 &&
+        data.items.size() <= 100 &&
+        isNonNegativeNumber(data.totalWeightKg, 1000000) &&
+        isNonNegativeNumber(data.subtotal, 1000000000) &&
+        isNonNegativeNumber(data.deliveryFee, 100000000) &&
+        isNonNegativeNumber(data.total, 1000000000) &&
+        data.paymentMethod in ['efectivo', 'transferencia', 'mercadopago'] &&
+        data.paymentStatus in ['pendiente', 'comprobante_subido', 'pagado'] &&
+        validOptionalString(data, 'receiptUrl', 0, 2000) &&
+        validOptionalString(data, 'receiptFileName', 0, 255) &&
+        data.fulfillmentType in ['retiro', 'envio'] &&
+        data.status in ['nuevo', 'preparacion', 'listo', 'entregado'] &&
+        isValidDateString(data.createdAt) &&
+        isValidDateString(data.updatedAt);
+    }
+
+    function isValidCustomerAccount(data, accountId) {
+      let requiredFields = [
+        'id',
+        'name',
+        'phone',
+        'zone',
+        'creditLimit',
+        'balance',
+        'lastMovementAt',
+        'entries'
+      ];
+      let allowedFields = [
+        'id',
+        'name',
+        'businessName',
+        'phone',
+        'zone',
+        'creditLimit',
+        'balance',
+        'lastMovementAt',
+        'entries'
+      ];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validString(data.id, 1, 64) &&
+        data.id == accountId &&
+        validString(data.name, 1, 120) &&
+        validOptionalString(data, 'businessName', 0, 150) &&
+        validString(data.phone, 5, 40) &&
+        validString(data.zone, 1, 120) &&
+        isNonNegativeNumber(data.creditLimit, 1000000000) &&
+        isNonNegativeNumber(data.balance, 1000000000) &&
+        isValidDateString(data.lastMovementAt) &&
+        isValidList(data.entries, 500);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 0. Admin Allowlist (Provisioned in Firebase Console only)
+    match /admins/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // 1. Products Catalog
+    match /products/{productId} {
+      // Public storefront can read active products only; staff/admin can read all (including inactive)
+      allow read: if resource.data.active == true || isStaff();
+
+      // Product creation, updates, and deletion are strictly restricted to admin
+      allow create: if isAdmin() && isValidProduct(request.resource.data, productId);
+
+      allow update: if isAdmin() &&
+        isValidProduct(request.resource.data, productId) &&
+        areImmutableFieldsUnchanged(['id']);
+
+      allow delete: if isAdmin();
+    }
+
+    // 2. Public Storefront Taxonomy (Categories & Brands)
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidCategory(request.resource.data, categoryId);
+      allow update: if isAdmin() &&
+        isValidCategory(request.resource.data, categoryId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+    }
+
+    match /brands/{brandId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidBrand(request.resource.data, brandId);
+      allow update: if isAdmin() &&
+        isValidBrand(request.resource.data, brandId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+    }
+
+    // 3. Store & Internal Settings
+    match /settings/{settingId} {
+      // Only the public 'store' document is readable by storefront clients;
+      // any other settings documents are restricted to staff/admin
+      allow read: if settingId == 'store' || isStaff();
+
+      allow create, update: if isAdmin() && (
+        (settingId == 'store' && isValidStoreSettings(request.resource.data)) ||
+        (settingId != 'store' && isValidInternalSettings(request.resource.data))
+      );
+
+      // Prevent accidental deletion of core storefront settings
+      allow delete: if isAdmin() && settingId != 'store';
+    }
+
+    // 4. Orders (Contains customer PII)
+    match /orders/{orderId} {
+      // Orders contain customer PII (name, phone, address) -> strictly staff/admin only
+      allow read: if isStaff();
+
+      // Order creation is exclusively handled server-side by the `createVerifiedOrder`
+      // Cloud Function (Admin SDK bypasses security rules) to prevent client-side
+      // price manipulation and enforce atomic stock deduction.
+      allow create: if false;
+
+      // Staff/admin can update only Kanban workflow status, paymentStatus, and updatedAt
+      allow update: if isStaff() &&
+        isValidOrder(request.resource.data, orderId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'paymentStatus',
+          'updatedAt'
+        ]);
+
+      // Preserve order audit trail
+      allow delete: if false;
+    }
+
+    // 5. Customer Accounts (Cuentas Corrientes)
+    match /customerAccounts/{accountId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidCustomerAccount(request.resource.data, accountId);
+      allow update: if isStaff() &&
+        isValidCustomerAccount(request.resource.data, accountId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+    }
+
+    // 6. Default Deny-All Fallback
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
